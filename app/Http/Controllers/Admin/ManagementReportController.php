@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Report;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class ManagementReportController extends Controller
 {
@@ -71,13 +72,32 @@ class ManagementReportController extends Controller
         $this->ensureApproved($report);
 
         // Jenis laporan dan status tidak ikut diproses, jadi tidak bisa diubah di sini.
-        $data = $this->validated($request);
+        $data = $this->validated($request, report_type: $report->type);
+
+        // Simpan lokasi foto lama sebelum melakukan perubahan.
+        $old_photo = $report->photo;
 
         if ($request->hasFile('photo')) {
-            $data['photo'] = $request->file('photo')->store('reports', 'public');
+            $new_photo = $request->file('photo')->store('reports', 'public');
+
+            if (!$new_photo) {
+                return back()->withInput()->withErrors([
+                    'photo' => 'Foto gagal disimpan. Silakan coba lagi.',
+                ]);
+            }
+
+            $data['photo'] = $new_photo;
+        } else {
+            // Jika tidak ada foto baru, pertahankan foto lama.
+            unset($data['photo']);
         }
 
         $report->update($data);
+
+        // Hapus foto lama hanya setelah data berhasil diperbarui.
+        if (isset($new_photo) && $old_photo && $old_photo !== $new_photo) {
+            Storage::disk('public')->delete($old_photo);
+        }
 
         return redirect()->route('admin.reports.index')->with('success', 'Laporan berhasil diperbarui.');
     }
@@ -86,7 +106,15 @@ class ManagementReportController extends Controller
     {
         $this->ensureApproved($report);
 
+        // Simpan lokasi foto sebelum laporan dihapus.
+        $photo = $report->photo;
+
         $report->delete();
+
+        // Hapus foto setelah laporan berhasil dihapus dari database.
+        if ($photo) {
+            Storage::disk('public')->delete($photo);
+        }
 
         return back()->with('success', 'Laporan berhasil dihapus.');
     }
@@ -100,8 +128,16 @@ class ManagementReportController extends Controller
         abort_unless($report->status === 'verified', 404);
     }
 
-    private function validated(Request $request, bool $creating = false): array
-    {
+    private function validated(
+        Request $request,
+        bool $creating = false,
+        ?string $report_type = null
+    ): array {
+        // Ketika membuat laporan baru, jenis laporan diambil dari form.
+        if ($creating) {
+            $report_type = $request->input('type');
+        }
+
         $rules = [
             'reporter_name' => ['required', 'string', 'max:120'],
             'reporter_phone' => ['required', 'string', 'max:40'],
@@ -109,8 +145,15 @@ class ManagementReportController extends Controller
             'item_name' => ['required', 'string', 'max:120'],
             'description' => ['required', 'string', 'max:2000'],
             'location' => ['required', 'string', 'max:180'],
-            'event_date' => ['required', 'date'],
-            'receiver_staff' => ['nullable', 'string', 'max:120'],
+            'event_date' => ['required', 'date', 'before_or_equal:today'],
+
+            // Petugas penerima wajib untuk laporan temuan.
+            'receiver_staff' => [
+                $report_type === 'found' ? 'required' : 'nullable',
+                'string',
+                'max:120'
+            ],
+
             'admin_note' => ['nullable', 'string', 'max:2000'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:3072'],
         ];

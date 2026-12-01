@@ -547,6 +547,38 @@
             color: #c43b4b
         }
 
+        .stat.purple {
+            border-left-color: #7a4fd6;
+            background: #f2edff
+        }
+
+        .stat.purple strong {
+            color: #7a4fd6
+        }
+
+        .stats.five {
+            grid-template-columns: repeat(5,minmax(0,1fr))
+        }
+
+        @media(max-width:900px) {
+            .stats.five {
+                grid-template-columns: repeat(2,1fr)
+            }
+        }
+
+        /* ---- Label filter tanggal (Rekapitulasi) ---- */
+
+        .toolbar.align-end {
+            align-items: flex-end
+        }
+
+        .filter-field {
+            display: grid;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--navy)
+        }
     </style>
 </head>
 
@@ -583,6 +615,13 @@
                 </a>
 
                 <a
+                    class="{{ request()->routeIs('admin.reports.*')?'active':'' }}"
+                    href="{{ route('admin.reports.index') }}"
+                >
+                    ▣ &nbsp; Manajemen Laporan
+                </a>
+
+                <a
                     class="{{ request()->routeIs('admin.verification.*')?'active':'' }}"
                     href="{{ route('admin.verification.index') }}"
                 >
@@ -594,6 +633,13 @@
                     href="{{ route('admin.handovers.index') }}"
                 >
                     ⇄ &nbsp; Serah Terima
+                </a>
+
+                <a
+                    class="{{ request()->routeIs('admin.recap.*')?'active':'' }}"
+                    href="{{ route('admin.recap.index') }}"
+                >
+                    ▥ &nbsp; Rekapitulasi
                 </a>
 
             </nav>

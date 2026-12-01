@@ -59,6 +59,10 @@
                 Periksa antrean verifikasi
             </a>
 
+            <a class="btn light" href="{{ route('admin.reports.index') }}">
+                Kelola laporan disetujui
+            </a>
+
         </div>
 
     </div>
